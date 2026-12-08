@@ -1,0 +1,8 @@
+\chapter*{LỜI NÓI ĐẦU}
+\addcontentsline{toc}{chapter}{Lời nói đầu}
+
+Trong những năm gần đây, mạng nơ-ron tích chập (Convolutional Neural Network -- CNN) đã trở thành công cụ phổ biến để trích xuất đặc trưng từ ảnh. Tuy nhiên, việc triển khai một mạng CNN đầy đủ trên thiết bị nhúng thường đòi hỏi nhiều tài nguyên tính toán, bộ nhớ và năng lượng. Với bài toán phát hiện đặc trưng, không nhất thiết phải xây dựng toàn bộ mạng phân loại; một tầng tích chập kết hợp hàm kích hoạt và gộp cực đại đã có thể tạo ra các bản đồ đặc trưng có ý nghĩa cho việc quan sát và phân tích.
+
+Báo cáo được thực hiện trong khuôn khổ học phần Thực tập cơ sở 2 \cite{ttcs2}. Báo cáo này trình bày đồ án thiết kế một CNN tối giản gồm đúng một lớp tích chập $3\times3$ trên nền tảng FPGA Zynq-7020. Ảnh từ cảm biến OV7670 được thu nhận trực tiếp qua giao diện DVP, xử lý hoàn toàn trong phần logic lập trình được (PL) và xuất ra màn hình HDMI. Hệ thống không dùng DDR, không dùng phần mềm xử lý ảnh trên phần xử lý (PS) và không phụ thuộc vào driver camera của Linux. Bốn bộ lọc Sobel X, Sobel Y, Laplacian và Gaussian được hiện thực song song, sau đó gộp cực đại $2\times2$ để tạo bốn bản đồ đặc trưng 159$\times$119.
+
+Báo cáo cũng trình bày quy trình kiểm chứng từ mô hình tham chiếu bằng Python, mô phỏng RTL bằng Verilator đến kiểm thử checksum bit-exact chạy trên board. Các kết quả tài nguyên, timing và giới hạn của thiết kế được phân tích trong báo cáo. Em hy vọng báo cáo sẽ là tài liệu tham khảo hữu ích cho các bạn quan tâm đến xử lý ảnh trên FPGA.

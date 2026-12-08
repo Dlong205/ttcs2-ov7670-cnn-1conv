@@ -1,0 +1,33 @@
+\begin{tikzpicture}[>=Latex,thick,font=\small]
+\node[draw,minimum width=3.3cm,minimum height=1.15cm,align=center] (gen) at (0,0)
+  {Bộ sinh ảnh test\\320$\times$240\\công thức cố định};
+\node[draw,minimum width=3.3cm,minimum height=1.15cm,align=center] (conv) at (4.4,0)
+  {Khối tích chập\\$K=4$, dịch 3, trị tuyệt đối};
+\node[draw,minimum width=2.9cm,minimum height=1.15cm,align=center] (pool) at (8.6,0)
+  {Khối gộp cực đại\\159$\times$119};
+
+\draw[->] (gen.east) -- (conv.west);
+\draw[->] (conv.east) -- (pool.west);
+
+\node[draw,minimum width=3.2cm,minimum height=1.0cm,align=center,font=\footnotesize] (csc) at (4.4,-2.0)
+  {Checksum tích chập\\\texttt{0xDFC43CE5}};
+\node[draw,minimum width=3.2cm,minimum height=1.0cm,align=center,font=\footnotesize] (csp) at (8.6,-2.0)
+  {Checksum gộp cực đại\\\texttt{0x748EAB5F}};
+\draw[->] (conv.south) -- (csc.north);
+\draw[->] (pool.south) -- (csp.north);
+
+\node[draw,minimum width=3.2cm,minimum height=0.95cm,align=center,font=\footnotesize] (cmpc) at (4.4,-4.0)
+  {So sánh giá trị chuẩn\\LED2 tích chập đạt};
+\node[draw,minimum width=3.2cm,minimum height=0.95cm,align=center,font=\footnotesize] (cmpp) at (8.6,-4.0)
+  {So sánh giá trị chuẩn\\LED3 gộp đạt};
+\draw[->] (csc.south) -- (cmpc.north);
+\draw[->] (csp.south) -- (cmpp.north);
+
+\node[draw,minimum width=3.0cm,minimum height=0.95cm,align=center,font=\footnotesize] (led) at (0,-2.0)
+  {LED0 nhịp tim\\LED1 hoàn tất};
+\draw[->,dashed] (led.east) -- (csc.west);
+
+\node[font=\footnotesize,align=center] at (4.4,-5.5)
+  {Không dùng camera, HDMI, PS hay DDR.\\
+   Chỉ xác nhận đường dữ liệu tích chập + gộp cực đại với ảnh test cố định.};
+\end{tikzpicture}

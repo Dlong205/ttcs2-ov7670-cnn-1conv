@@ -1,0 +1,142 @@
+\chapter{TỔNG QUAN VỀ ĐỀ TÀI}
+\label{ch:gioi-thieu}
+
+\section{Tổng quan FPGA}
+\label{sec:fpga}
+
+FPGA (Field-Programmable Gate Array) là một mạch tích hợp có thể được lập trình lại để hiện thực các chức năng số. Khác với ASIC chỉ định hình chức năng khi sản xuất, FPGA cho phép người thiết kế nạp một cấu hình mới để thay đổi kết nối và chức năng của các khối logic. Nhờ khả năng tái cấu hình, FPGA phù hợp cho nghiên cứu, thử nghiệm và các hệ thống cần thay đổi thuật toán sau khi đã có phần cứng.
+
+Về mặt kiến trúc, FPGA gồm một ma trận các khối logic cấu hình được (Configurable Logic Block -- CLB), các khối vào/ra (I/O Block -- IOB) và hệ thống kết nối (interconnect). Mỗi CLB thường chứa các bảng tra (Look-Up Table -- LUT), flip-flop và logic nhớ để hiện thực hàm tổ hợp và tuần tự. Ngoài ra, FPGA hiện đại còn có các khối nhớ BRAM, các khối nhân DSP và các tài nguyên chuyên dụng khác. Hình~\ref{fig:fpga} minh họa một chip FPGA.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.62\linewidth]{figures/fpga.png}
+\caption{Minh họa chip FPGA}
+\label{fig:fpga}
+\end{figure}
+
+So với bộ xử lý tuần tự, FPGA có ưu điểm xử lý song song và thời gian đáp ứng xác định. Tuy nhiên, tài nguyên của một FPGA cụ thể là hữu hạn, nên việc ánh xạ thuật toán cần cân nhắc giữa độ song song, dung lượng bộ nhớ và số khối tính toán. Đây là lý do đồ án chọn một bài toán CNN tối giản, vừa đủ để khai thác song song phần cứng vừa phù hợp với tài nguyên của chip.
+
+Zynq-7020 là một SoC FPGA gồm phần logic lập trình được (PL) và một hệ xử lý (PS) dựa trên lõi ARM Cortex-A9. Trong đồ án, toàn bộ đường ảnh được xử lý trong PL; PS không tham gia tính toán ảnh. Cách tổ chức này giúp thiết kế độc lập với hệ điều hành và tận dụng được khả năng song song của phần cứng.
+
+\section{Công cụ sử dụng}
+\label{sec:tools}
+
+Đồ án sử dụng bốn nhóm công cụ chính, tóm tắt ở Bảng~\ref{tab:tools}. Vivado 2020.1 thực hiện tổng hợp, đặt vị trí, định tuyến và tạo bitstream cho FPGA. Vitis 2020.1 được dùng để nạp bitstream qua JTAG. Verilator được dùng để mô phỏng RTL và so bit-exact với mô hình tham chiếu. Python 3 cùng NumPy, Pillow và Matplotlib được dùng để xây dựng mô hình tham chiếu, sinh vector kiểm thử và vẽ các bản đồ đặc trưng.
+
+\begin{table}[H]
+\centering
+\caption{Các công cụ chính dùng trong đồ án}
+\label{tab:tools}
+\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{4.2cm}|M{3.0cm}|C|}
+\hline
+\textbf{Công cụ} & \textbf{Phiên bản} & \textbf{Chức năng} \\ \hline
+Vivado & 2020.1 & Tổng hợp, đặt vị trí, định tuyến, tạo bitstream \\ \hline
+Vitis & 2020.1 & Nạp bitstream qua JTAG \\ \hline
+Verilator & 5.050 & Mô phỏng RTL, so bit-exact với mô hình tham chiếu \\ \hline
+Python 3 + NumPy/Pillow/Matplotlib & 3.10 & Golden model, sinh vector, vẽ feature map \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\resizebox{.92\linewidth}{!}{\input{figures/fig_tools}}
+\caption{Các công cụ chính: Vivado, Vitis, Verilator và Python}
+\label{fig:tools}
+\end{figure}
+
+Quy trình phát triển được tổ chức theo thứ tự: xây dựng mô hình tham chiếu bằng Python, sinh vector đầu vào/đầu ra; mô phỏng RTL bằng Verilator để so bit-exact; tổng hợp và triển khai bằng Vivado; cuối cùng nạp bitstream và kiểm tra trên board. Cách tổ chức này cho phép phát hiện lỗi ở từng mức trước khi chuyển sang bước tiếp theo.
+
+\section{Board Zynq-7020}
+\label{sec:board}
+
+Board phát triển dùng chip XC7Z020-2CLG400I thuộc họ Zynq-7020, có 53.200 LUT, 106.400 flip-flop, 140 khối BRAM36 và 220 DSP48E1 \cite{xilinx_ug585}. Board cung cấp oscillator 50 MHz tại chân N18, đầu ra HDMI, header J24 cho giao diện camera DVP và các giao diện JTAG/UART phục vụ nạp và debug. Hình~\ref{fig:board} là ảnh board được dùng trong đồ án; trong báo cáo, board được gọi tắt là board Zynq-7020.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.85\linewidth]{figures/board_product.jpg}
+\caption{Board phát triển Zynq-7020 dùng chip XC7Z020-2CLG400I}
+\label{fig:board}
+\end{figure}
+
+Việc chọn board Zynq-7020 xuất phát từ ba yêu cầu: đủ tài nguyên logic và bộ nhớ cho một lớp tích chập $3\times3$ với bốn bộ lọc; có giao diện camera DVP trực tiếp qua J24; và có đầu ra HDMI để quan sát bản đồ đặc trưng. Toàn bộ đường ảnh được giữ trong PL, không dùng DDR và không dùng phần mềm xử lý ảnh trên PS.
+
+\section{Module camera OV7670}
+\label{sec:camera}
+
+OV7670 là cảm biến ảnh CMOS của OmniVision, có độ phân giải VGA 640$\times$480 và hỗ trợ các định dạng đầu ra như YUV422 hoặc RGB565 \cite{ov7670_datasheet}. Cảm biến giao tiếp với FPGA qua giao diện DVP 8 bit song song, gồm các tín hiệu PCLK, VSYNC, HREF, D0--D7; phần cấu hình được thực hiện qua bus SCCB hai dây SCL/SDA. Module dùng trong đồ án (Hình~\ref{fig:camera}) gồm cảm biến OV7670 gắn trên PCB xanh, ống kính và header chân tín hiệu; module được nối với header J24 của board bằng dây jumper.
+
+\begin{table}[H]
+\centering
+\caption{Các tín hiệu chính của module OV7670}
+\label{tab:camera-pins}
+\renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{3.0cm}|C|}
+\hline
+\textbf{Tín hiệu} & \textbf{Chức năng} \\ \hline
+PCLK & Xung clock điểm ảnh do camera cấp \\ \hline
+VSYNC & Đồng bộ khung hình \\ \hline
+HREF & Đánh dấu vùng dữ liệu hợp lệ trong dòng \\ \hline
+D0--D7 & Dữ liệu điểm ảnh 8 bit \\ \hline
+SCL/SDA & Bus SCCB dùng để cấu hình thanh ghi \\ \hline
+RESET, PWDN & Điều khiển reset và chế độ tiết kiệm điện \\ \hline
+XCLK & Clock cấp cho camera nếu module không có oscillator riêng \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.42\linewidth]{figures/ov7670.jpg}
+\caption{Module camera OV7670 dùng trong đồ án}
+\label{fig:camera}
+\end{figure}
+
+Trong thiết kế này, camera được cấu hình ở chế độ VGA YUV422. Mỗi điểm ảnh YUV422 gồm hai byte, trong đó byte Y mang thông tin độ sáng; PL chỉ giữ kênh Y và bỏ các byte màu U/V. Dữ liệu được lấy mẫu theo PCLK của camera, sau đó giảm mẫu $2\times2$ để tạo ảnh xám 320$\times$240 trước khi đưa vào khối tích chập. Cách dùng trực tiếp giao diện DVP giúp đường ảnh độc lập với hệ điều hành; đổi lại, cần cấp đúng điện áp I/O, xung XCLK (nếu module không có oscillator riêng) và nối đủ các chân điều khiển.
+
+\section{Bài toán phát hiện đặc trưng ảnh camera}
+\label{sec:bai-toan}
+
+Trong các hệ thống thị giác máy tính, tầng tích chập đầu tiên của mạng nơ-ron tích chập (Convolutional Neural Network -- CNN) có vai trò trích xuất các đặc trưng cục bộ như cạnh, hướng gradient, góc và kết cấu bề mặt \cite{lecun1998,goodfellow2016}. Các đặc trưng này là đầu vào cho những tầng phía sau; bản thân chúng chưa phải là nhãn phân loại. Với một bài toán nhúng cần xử lý ảnh camera tại chỗ, việc đưa toàn bộ ảnh qua một mạng CNN đầy đủ có thể tốn tài nguyên và năng lượng không cần thiết. Một hướng tiếp cận hợp lý là chỉ hiện thực tầng trích xuất đặc trưng và đánh giá chất lượng của bản đồ đặc trưng.
+
+Ứng dụng đặt ra trong báo cáo là phát hiện đặc trưng từ ảnh camera theo thời gian thực trên một nền tảng FPGA cỡ nhỏ. Bài toán không yêu cầu nhận dạng đối tượng hay phân loại lớp; đầu ra mong muốn là các bản đồ đặc trưng trực quan, có thể quan sát trên màn hình HDMI. Cách đặt vấn đề này phù hợp với mục tiêu học tập và với năng lực tài nguyên của chip Zynq-7020.
+
+Hướng thiết kế được chọn là PL-only: camera OV7670 được nối trực tiếp vào J24, toàn bộ đường ảnh gồm thu nhận DVP, tách kênh Y, giảm mẫu, tích chập, gộp cực đại, lưu khung và xuất HDMI đều nằm trong PL. Thiết kế không dùng DDR và không dùng phần mềm xử lý ảnh trên PS. Cách này giữ cho đường ảnh độc lập với hệ điều hành và giảm độ phức tạp của hệ thống, đổi lại bị giới hạn bởi dung lượng BRAM trên chip.
+
+\section{Mục tiêu, phạm vi và đóng góp}
+\label{sec:muc-tieu}
+
+Mục tiêu của đồ án gồm:
+
+\begin{enumerate}
+\item Xây dựng đường ảnh PL-only từ OV7670 DVP đến HDMI 640$\times$480.
+\item Hiện thực đúng một lớp tích chập $3\times3$ với $K=4$ bộ lọc cố định, hậu xử lý bias/ReLU hoặc trị tuyệt đối/bão hòa, và gộp cực đại $2\times2$.
+\item Kiểm chứng tính đúng đắn bằng mô hình tham chiếu, mô phỏng bit-exact và kiểm thử checksum trên board.
+\item Cung cấp các chế độ xem M0--M3 và điều khiển bằng nút để quan sát ảnh gốc và các bản đồ đặc trưng.
+\item Đánh giá tài nguyên, timing và các giới hạn của thiết kế.
+\end{enumerate}
+
+Phạm vi của thiết kế được giới hạn như sau:
+
+\begin{itemize}
+\item Đúng một lớp tích chập $3\times3$, $K=4$; không có nhiều tầng tích chập.
+\item Có hàm kích hoạt (ReLU hoặc trị tuyệt đối) và gộp cực đại $2\times2$.
+\item Đầu ra là bản đồ đặc trưng 159$\times$119$\times$4; thiết kế dừng ở mức bộ trích xuất đặc trưng.
+\item Không có FC/Softmax trong bản chính.
+\item Ảnh vào 320$\times$240 xám, lấy từ OV7670 640$\times$480 YUV422 sau khi giảm mẫu $2\times2$.
+\item Không dùng DDR và không dùng PS software trong đường ảnh.
+\end{itemize}
+
+Các đóng góp chính của đồ án:
+
+\begin{enumerate}
+\item Một pipeline PL-only hoàn chỉnh từ cảm biến DVP đến HDMI, trong đó khối tích chập và gộp cực đại nằm giữa đường thu nhận camera và bộ đệm khung.
+\item Một quy trình kiểm chứng ba mức: mô hình tham chiếu bằng Python, mô phỏng RTL bằng Verilator, và kiểm thử checksum bit-exact chạy trên board với ảnh tĩnh cố định.
+\item Đánh giá tài nguyên/timing sau tổng hợp và đặt vị trí định tuyến cho năm cấu hình khác nhau, qua đó chỉ ra BRAM là nút thắt chính của thiết kế.
+\item Bộ RTL, mô hình tham chiếu, vector kiểm thử và script tổng hợp có thể tái sử dụng cho các bước phát triển tiếp theo.
+\end{enumerate}
+
+\section{Bố cục báo cáo}
+\label{sec:bo-cuc}
+
+Chương~\ref{ch:ly-thuyet} trình bày cơ sở lý thuyết về tích chập, CNN tối giản, lượng tử hóa fixed-point và các bộ lọc $3\times3$. Chương~\ref{ch:thiet-ke} mô tả kiến trúc hệ thống, giao diện camera, các khối RTL và chế độ hiển thị. Chương~\ref{ch:kiem-chung} trình bày mô hình tham chiếu, mô phỏng Verilator và kiểm thử checksum trên board. Chương~\ref{ch:ket-qua} tổng hợp tài nguyên, timing và kết luận.

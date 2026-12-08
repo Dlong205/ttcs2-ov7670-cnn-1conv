@@ -1,0 +1,27 @@
+\begin{tikzpicture}[>=Latex,thick,font=\small,
+  block/.style={draw,minimum width=7.4cm,minimum height=1.0cm,align=center}]
+\node[block] (in) at (0,0) {Dữ liệu vào 8 bit};
+\node[block] (lb) at (0,-1.45) {Bộ đệm dòng: 2 dòng (LUTRAM)};
+\node[block] (win) at (0,-2.90) {Cửa sổ $3\times3$: 72 bit};
+\node[block] (mac) at (0,-4.35) {MAC $3\times3$ $\times4$: 9 MAC/bộ lọc, 36 DSP};
+\node[block] (post) at (0,-5.80) {Hậu xử lý: làm tròn, dịch, ReLU/abs, bão hòa};
+\node[block] (out) at (0,-7.25) {Kết quả ra 32 bit};
+
+\draw[->] (in) -- (lb);
+\draw[->] (lb) -- (win);
+\draw[->] (win) -- (mac);
+\draw[->] (mac) -- (post);
+\draw[->] (post) -- (out);
+
+\node[draw,minimum width=3.4cm,minimum height=0.9cm,align=center,font=\footnotesize] (cfg1) at (-6.0,-4.35)
+  {Trọng số và bias};
+\draw[->] (cfg1.east) -- (mac.west);
+
+\node[draw,minimum width=3.4cm,minimum height=1.0cm,align=center,font=\footnotesize] (cfg2) at (6.1,-5.80)
+  {Hệ số dịch\\và chế độ kích hoạt};
+\draw[->] (cfg2.west) -- (post.east);
+
+\node[font=\footnotesize,align=center] at (0,-8.55)
+  {Tín hiệu sẵn sàng = 0: tạm dừng đường ống khi đầu ra bị nghẽn\\
+   Dấu hiệu cuối dòng đánh dấu hết mỗi dòng};
+\end{tikzpicture}

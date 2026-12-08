@@ -1,0 +1,33 @@
+\begin{tikzpicture}[>=Latex,thick,font=\small,
+  block/.style={draw,minimum width=7.2cm,minimum height=1.0cm,align=center}]
+\node[block] (cam) at (0,0) {OV7670 DVP 8 bit -- YUV422};
+\node[block] (cap) at (0,-1.55) {Thu nhận Y, giảm mẫu $2\times2$\\320$\times$240};
+\node[block] (fb) at (0,-3.10) {Bộ đệm khung BRAM (2 bank)\\320$\times$240$\times$8 bit};
+\node[block] (conv) at (0,-4.65) {Conv $3\times3$, $K=4$\\318$\times$238$\times$4};
+\node[block] (pool) at (0,-6.20) {Max-pool $2\times2$\\159$\times$119$\times$4};
+\node[block] (feat) at (0,-7.75) {Bộ đệm đặc trưng BRAM (2 bank)\\160$\times$120$\times$32 bit};
+\node[block] (hdmi) at (0,-9.30) {HDMI/DVI 640$\times$480\\xấp xỉ 59,5 Hz};
+
+\draw[->] (cam) -- (cap);
+\draw[->] (cap) -- (fb);
+\draw[->] (fb) -- (conv);
+\draw[->] (conv) -- (pool);
+\draw[->] (pool) -- (feat);
+\draw[->] (feat) -- (hdmi);
+
+\node[draw,minimum width=5.2cm,minimum height=0.85cm,align=center,font=\footnotesize] (sccb) at (0,1.55)
+  {SCCB init: 157 thanh ghi, địa chỉ 0x42};
+\draw[->] (sccb.south) -- (cam.north);
+
+\node[draw,minimum width=3.1cm,minimum height=0.9cm,align=center,font=\footnotesize] (clk) at (5.8,-1.55)
+  {50 MHz (N18)\\PCLK 25 MHz};
+\draw[->] (clk.west) -- (cap.east);
+
+\node[draw,minimum width=3.1cm,minimum height=0.9cm,align=center,font=\footnotesize] (mmcm) at (5.8,-9.30)
+  {MMCM\\25 MHz pixel\\125 MHz serial};
+\draw[->] (mmcm.west) -- (hdmi.east);
+
+\draw[dashed,gray] (-4.0,0.55) rectangle (4.0,-8.45);
+\node[font=\scriptsize,gray,above] at (3.9,0.55) {PL-only};
+\node[font=\scriptsize,gray] at (0,-10.4) {Không dùng DDR, không dùng phần mềm xử lý ảnh trên PS};
+\end{tikzpicture}

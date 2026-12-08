@@ -1,0 +1,53 @@
+\begin{tikzpicture}[>=Latex,thick,font=\sffamily\small,
+  btn/.style={draw,minimum width=2.2cm,minimum height=0.8cm,align=center,font=\sffamily\footnotesize},
+  blk/.style={draw,minimum width=2.5cm,minimum height=0.8cm,align=center,font=\sffamily\footnotesize}]
+% Reset
+\node[btn] (k1) at (0,3.6) {PL\_KEY1\\G19};
+\node[blk] (rst) at (3.0,3.6) {Reset hệ thống};
+\draw[->] (k1.east) -- (rst.west);
+
+% VIEW
+\node[btn] (k2) at (0,2.0) {PL\_KEY2\\VIEW};
+\node[blk] (d2) at (3.0,2.0) {Chống dội nút\\$\approx$21 ms};
+\node[blk] (v2) at (6.2,2.0) {Chế độ xem\\2 bit};
+\draw[->] (k2.east) -- (d2.west);
+\draw[->] (d2.east) -- (v2.west);
+
+% FILTER
+\node[btn] (k3) at (0,0.4) {PL\_KEY3\\FILTER};
+\node[blk] (d3) at (3.0,0.4) {Chống dội nút\\$\approx$21 ms};
+\node[blk] (f3) at (6.2,0.4) {Bộ lọc\\2 bit};
+\draw[->] (k3.east) -- (d3.west);
+\draw[->] (d3.east) -- (f3.west);
+
+% FREEZE
+\node[btn] (k4) at (0,-1.2) {PL\_KEY4\\FREEZE};
+\node[blk] (d4) at (3.0,-1.2) {Chống dội nút\\$\approx$21 ms};
+\node[blk] (f4) at (6.2,-1.2) {Đóng băng\\bật/tắt};
+\draw[->] (k4.east) -- (d4.west);
+\draw[->] (d4.east) -- (f4.west);
+
+% Control bus
+\coordinate (bt) at (8.5,2.0);
+\coordinate (bb) at (8.5,-1.2);
+\draw[thick] (bt) -- (bb);
+\draw (v2.east) -- (bt);
+\draw (f3.east) -- (8.5,0.4);
+\draw (f4.east) -- (bb);
+\fill (bt) circle (1.5pt);
+\fill (10.6,0.4) circle (1.5pt);
+\fill (bb) circle (1.5pt);
+
+% Display mux and HDMI
+\node[draw,minimum width=3.0cm,minimum height=1.4cm,align=center] (mux) at (10.6,0.4)
+  {Bộ chọn hiển thị\\M0/M1/M2/M3\\chọn kênh};
+\draw[->] (8.5,0.4) -- (mux.west);
+\node[draw,minimum width=2.0cm,minimum height=0.9cm,align=center] (hdmi) at (13.9,0.4)
+  {HDMI\\640$\times$480};
+\draw[->] (mux.east) -- (hdmi.west);
+
+% LEDs
+\node[draw,minimum width=3.6cm,minimum height=1.1cm,align=center,font=\sffamily\footnotesize] (led) at (10.6,-3.0)
+  {LED0 nhịp tim\\LED1 cấu hình xong\\LED2 đặc trưng hợp lệ\\LED3 đang đóng băng};
+\draw[->,dashed] (mux.south) -- (led.north);
+\end{tikzpicture}

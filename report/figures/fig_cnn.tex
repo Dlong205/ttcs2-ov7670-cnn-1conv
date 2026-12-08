@@ -1,0 +1,20 @@
+\begin{tikzpicture}[>=Latex,thick,font=\sffamily\small,
+  block/.style={draw,minimum width=5.2cm,minimum height=1.2cm,align=center}]
+\node[block] (in) at (0,0) {Ảnh xám 320$\times$240};
+\node[block] (conv) at (0,-1.60) {Tích chập $3\times3$\\$K=4$, valid};
+\node[block] (act) at (0,-3.20) {Bias, dịch, ReLU/abs\\và bão hòa};
+\node[block] (pool) at (0,-4.80) {Gộp cực đại $2\times2$\\bước nhảy 2};
+\node[block] (out) at (0,-6.40) {4 bản đồ đặc trưng\\159$\times$119};
+\draw[->] (in) -- (conv);
+\draw[->] (conv) -- (act);
+\draw[->] (act) -- (pool);
+\draw[->] (pool) -- (out);
+
+\node[draw,minimum width=3.5cm,minimum height=1.1cm,align=center,font=\sffamily\footnotesize] (kern) at (-5.4,-1.60)
+  {Sobel X, Sobel Y\\Laplacian, Gaussian};
+\draw[->] (kern.east) -- (conv.west);
+
+\node[font=\sffamily\footnotesize,align=center] at (0,-7.65)
+  {$y_k=\phi\!\left((w_k*x+b_k)/2^{q}\right)$,\qquad
+   $p_k=\max_{2\times2} y_k$};
+\end{tikzpicture}

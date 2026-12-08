@@ -1,0 +1,176 @@
+\chapter{THIẾT KẾ HỆ THỐNG}
+\label{ch:thiet-ke}
+
+\section{Tổng quan kiến trúc}
+
+Hệ thống gồm một đường ảnh liên tục từ cảm biến OV7670 đến màn hình HDMI, được chia thành bốn miền chức năng: thu nhận DVP, xử lý tích chập, gộp cực đại và hiển thị. Hình~\ref{fig:he-thong} minh họa đường ảnh và các bộ đệm chính. Camera xuất ảnh YUV422 8 bit; PL chỉ giữ kênh Y, giảm mẫu $2\times2$ về 320$\times$240, đưa qua một lớp tích chập $3\times3$ với bốn bộ lọc, hậu xử lý, gộp cực đại $2\times2$, rồi lưu bốn bản đồ đặc trưng vào BRAM trước khi xuất HDMI.
+
+\begin{figure}[H]
+\centering
+\input{figures/fig_he_thong}
+\caption{Sơ đồ đường ảnh PL-only từ OV7670 đến HDMI}
+\label{fig:he-thong}
+\end{figure}
+
+Bảng~\ref{tab:thong-so-thiet-ke} tóm tắt các thông số hình học và xung nhịp của bản chính. Các giá trị này được dùng xuyên suốt báo cáo; các kích thước lớn hơn (640$\times$480 cho bản đồ đặc trưng, nhiều kênh hơn) không nằm trong phạm vi đã hiện thực.
+
+\begin{table}[H]
+\centering
+\caption{Thông số thiết kế bản chính}
+\label{tab:thong-so-thiet-ke}
+\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{4.4cm}|M{4.4cm}|C|}
+\hline
+\textbf{Thông số} & \textbf{Giá trị} & \textbf{Ghi chú} \\ \hline
+Cảm biến & OV7670 DVP 8 bit & YUV422, VGA 640$\times$480 \\ \hline
+Ảnh vào tích chập & 320$\times$240, 8 bit xám & Sau khi lấy Y và giảm mẫu $2\times2$ \\ \hline
+Nhân tích chập & $3\times3$, $K=4$ & Sobel X, Sobel Y, Laplacian, Gaussian \\ \hline
+Đầu ra tích chập & 318$\times$238$\times$4 & Chế độ valid, không padding \\ \hline
+Gộp cực đại & $2\times2$, bước nhảy 2 & Đầu ra 159$\times$119$\times$4 \\ \hline
+Lưu bản đồ đặc trưng & 160$\times$120$\times$32 bit, 2 bank & Vùng hợp lệ 159$\times$119 \\ \hline
+Hiển thị & 640$\times$480, xấp xỉ 59,5 Hz & HDMI/DVI, lõi chuyển đổi DVI \\ \hline
+Xung nhịp hệ thống & 50 MHz & Oscillator N18 trên board \\ \hline
+Xung nhịp camera & PCLK 25 MHz, XCLK 25 MHz & PCLK do camera cấp; XCLK do PL tạo \\ \hline
+Xung nhịp hiển thị & Pixel 25 MHz, serial 125 MHz & MMCM nội bộ \\ \hline
+FPGA & XC7Z020-2CLG400I & Board Zynq-7020 \\ \hline
+Công cụ & Vivado/Vitis 2020.1 & Tổng hợp, đặt vị trí, nạp JTAG \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Giao diện camera và khởi tạo SCCB}
+\label{sec:sccb}
+
+\subsection{Bus SCCB và kết nối vật lý}
+
+SCCB (Serial Camera Control Bus) là giao diện cấu hình hai dây của OmniVision, gồm SCL (SIOC) và SDA (SIOD). Bus hoạt động theo kiểu open-drain, cần điện trở kéo lên khoảng 4,7 k$\Omega$ về 3,3 V và cho phép nhiều thiết bị dùng chung hai dây. Trong đồ án, FPGA là master, còn OV7670 là slave với địa chỉ 7 bit 0x21; địa chỉ ghi là 0x42 và địa chỉ đọc là 0x43. SCL do FPGA tạo ra, còn SDA là đường hai chiều: FPGA lái dữ liệu khi ghi và nhả đường để camera trả dữ liệu khi đọc.
+
+Trên bus SCCB, dữ liệu trên SDA chỉ được thay đổi khi SCL ở mức thấp và được lấy mẫu khi SCL ở mức cao. Một điều kiện START được tạo khi SDA chuyển từ cao xuống thấp trong lúc SCL đang cao; điều kiện STOP được tạo khi SDA chuyển từ thấp lên cao trong lúc SCL đang cao. Thiết kế tạo xung SCL khoảng 67 kHz, thấp hơn giới hạn vài trăm kHz thường dùng của SCCB, nhờ đó việc cấu hình ổn định hơn với dây jumper dài trên board thử nghiệm.
+
+OV7670 được nối vào J24 theo sơ đồ chân của board; các tín hiệu chính gồm PCLK (V6), VSYNC (W6), HREF (V8), D0--D7 (Y13, Y12, Y6, Y7, Y8, Y9, Y11, W11), SCL/SDA (W10/V10), RESET (V11), PWDN (U5) và XCLK (T5). Có ba lưu ý phần cứng quan trọng. Thứ nhất, nhiều module OV7670 dùng lõi 2,8 V và có thể không tương thích trực tiếp với I/O 3,3 V của FPGA; cần đo mức I/O của module và dùng level shifter nếu cần \cite{ov7670_datasheet}. Thứ hai, chân XCLK T5 chỉ nối khi module không có oscillator riêng; nếu module đã có oscillator 12/24 MHz thì để T5 hở. Thứ ba, SCL/SDA cần điện trở kéo lên 4,7 k$\Omega$ và tụ decoupling 100 nF + 10 $\mu$F đặt gần module.
+
+\subsection{Khung truyền ghi và đọc}
+
+Một giao dịch ghi qua SCCB gồm các trường theo thứ tự: điều kiện START, địa chỉ thiết bị 7 bit kèm bit ghi, bit phản hồi ACK/NAK, địa chỉ thanh ghi 8 bit, ACK/NAK, dữ liệu 8 bit, ACK/NAK và điều kiện STOP. Mỗi byte được gửi với bit có trọng số cao nhất trước. Hình~\ref{fig:sccb-write} minh họa khung truyền ghi một thanh ghi.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig_sccb}}
+\caption{Khung truyền ghi một thanh ghi qua bus SCCB}
+\label{fig:sccb-write}
+\end{figure}
+
+Giao dịch đọc gồm hai pha. Pha thứ nhất là một giao dịch ghi ngắn để đặt địa chỉ thanh ghi cần đọc; sau đó master tạo STOP, rồi START lần nữa và gửi địa chỉ thiết bị kèm bit đọc. Camera trả dữ liệu 8 bit trên SDA; master kết thúc bằng NAK và STOP. Trong thiết kế này, master SCCB chỉ thực hiện ghi thanh ghi để khởi tạo camera, không đọc lại giá trị thanh ghi; bit phản hồi sau mỗi byte vẫn được lấy mẫu và đếm để hỗ trợ kiểm tra quá trình khởi tạo.
+
+\subsection{Khởi tạo OV7670}
+
+Bảng khởi tạo của OV7670 gồm 157 cặp thanh ghi, được lưu trong thiết kế và phát ra tuần tự sau khi bus đã ổn định. Bảng được chia thành các nhóm chức năng như reset và chế độ làm việc, xung nhịp, định dạng đầu ra, cửa sổ ảnh, hướng ảnh và các tham số màu/phơi sáng. Bảng~\ref{tab:sccb-groups} tóm tắt các nhóm chính và một số thanh ghi tiêu biểu; giá trị cụ thể của từng thanh ghi nằm trong bảng cấu hình của thiết kế.
+
+\begin{table}[H]
+\centering
+\caption{Các nhóm thanh ghi chính dùng để khởi tạo OV7670}
+\label{tab:sccb-groups}
+\renewcommand{\arraystretch}{1.28}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{3.6cm}|M{5.3cm}|C|}
+\hline
+\textbf{Nhóm chức năng} & \textbf{Thanh ghi tiêu biểu} & \textbf{Mục đích} \\ \hline
+Reset và chế độ & COM7 (0x12) & Reset mềm, chọn độ phân giải và định dạng \\ \hline
+Xung nhịp & CLKRC (0x11) & Chia xung và chế độ clock của cảm biến \\ \hline
+Định dạng đầu ra & COM3 (0x0C), TSLB (0x3A), COM15 (0x40) & Chọn YUV422/RGB, thứ tự byte và dải dữ liệu \\ \hline
+Cửa sổ ảnh & HSTART (0x17), HSTOP (0x18), VSTRT (0x19), VSTOP (0x1A), HREF (0x32), VREF (0x03) & Xác định vùng ảnh VGA 640$\times$480 \\ \hline
+Hướng ảnh & MVFP (0x1E) & Điều khiển mirror/flip \\ \hline
+Màu và phơi sáng & COM8 (0x13), các thanh ghi AWB/AEC & Cân bằng trắng, phơi sáng tự động \\ \hline
+\end{tabularx}
+\end{table}
+
+Master SCCB giải phóng chân RESET sau khoảng 5 ms kể từ khi cấp nguồn và bắt đầu gửi bảng khởi tạo sau khoảng 10 ms, nhờ đó camera có thời gian ổn định nguồn và xung nhịp trước khi nhận lệnh. Mỗi thanh ghi được ghi hai lần để giảm rủi ro một lần ghi bị lỗi do nhiễu hoặc sai bank thanh ghi. Sau khi gửi đủ bảng, master chuyển sang trạng thái hoàn tất và bật LED báo cấu hình xong; đây là điều kiện để đường thu nhận DVP bắt đầu ghi khung.
+
+Camera được cấu hình ở chế độ VGA YUV422 hướng tới 30 khung/giây, với chế độ color bar tắt trong bản chính. Việc khởi tạo thành công được xác nhận qua LED báo cấu hình và qua ảnh xám hiển thị trên HDMI khi chạy bitstream preview. Nếu không có ảnh hoặc ảnh sai màu, cần kiểm tra lại điện trở kéo lên của SCL/SDA, địa chỉ 0x42, xung XCLK và thứ tự byte Y trong cấu hình YUV422.
+
+\section{Thu nhận DVP, tách kênh Y và giảm mẫu}
+
+Dữ liệu DVP được lấy mẫu theo PCLK của camera, không theo clock hệ thống. Với chế độ YUV422, thứ tự byte giả định là Y0, U0, Y1, V0; byte Y nằm ở vị trí chẵn trong dòng. Module thu nhận giữ byte Y ở vị trí chẵn trong dòng, chỉ lấy các dòng chẵn và giảm mẫu $2\times2$ bằng cách bỏ qua một cột và một dòng, tạo ảnh xám 320$\times$240. Giả định vị trí byte Y có thể đảo nếu module hoặc cấu hình thanh ghi khác; mã nguồn ghi rõ vị trí cần đổi nếu ảnh sai màu.
+
+Bộ đệm khung gồm hai bank, mỗi bank 320$\times$240$\times$8 bit. Camera ghi vào một bank trong khi khối xử lý đọc bank còn lại. Việc bàn giao giữa miền PCLK và miền 50 MHz được thực hiện bằng tín hiệu toggle và hai flip-flop đồng bộ, không dùng FIFO bất đồng bộ từng điểm ảnh. Cách làm này phù hợp với xử lý theo khung: sau khi một khung được ghi xong, khối xử lý mới đọc toàn bộ khung đã hoàn tất, nên không cần đồng bộ từng pixel giữa hai miền clock.
+
+Ngoài hai bank chính, thiết kế có một bộ đệm hiển thị ảnh gốc 320$\times$240$\times$8 bit dùng cho chế độ M0/M1 (ảnh trước tích chập). Khi FREEZE được bật, ghi vào bộ đệm hiển thị dừng lại và bank hiển thị không đổi, nên hình trên màn hình được đóng băng. Camera vẫn có thể tiếp tục ghi vào các bank thu nhận; FREEZE là đóng băng \emph{hiển thị}, không phải dừng cảm biến.
+
+\section{Khối tích chập \texorpdfstring{$3\times3$}{3x3}}
+
+Khối tích chập nhận luồng điểm ảnh 8 bit qua giao diện AXI-Stream và xuất $K$ kênh 8 bit đóng gói thành một từ 32 bit. Đường dữ liệu gồm bốn phần: bộ đệm hai dòng, cửa sổ $3\times3$, mảng MAC và hậu xử lý. Hình~\ref{fig:datapath} mô tả đường dữ liệu rút gọn.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig_datapath}}
+\caption{Đường dữ liệu khối tích chập}
+\label{fig:datapath}
+\end{figure}
+
+Bộ đệm dòng giữ hai dòng ảnh trước; cửa sổ $3\times3$ dùng các thanh ghi dịch ngang để tạo chín điểm ảnh của cửa sổ trong cùng chu kỳ. Mỗi bộ lọc có chín phép nhân--cộng số nguyên có dấu 8 bit; bốn bộ lọc chạy song song nên có 36 bộ MAC. Kết quả tích lũy được đưa vào khối hậu xử lý để cộng giá trị làm tròn, dịch phải số học, lấy trị tuyệt đối hoặc ReLU, rồi bão hòa về số nguyên không dấu 8 bit. Đường ống xử lý có một tầng giữ bộ tích lũy và một tầng hậu xử lý/đầu ra; tín hiệu sẵn sàng nhận dữ liệu dừng đường ống đúng khi đầu ra bị nghẽn.
+
+Giao diện streaming dùng tín hiệu đánh dấu cuối mỗi dòng vào và cuối mỗi dòng ra. Khối phát hiện một số lỗi giao thức và số học qua cờ lỗi: sai vị trí dấu cuối dòng, hệ số dịch bằng 0 hoặc tràn bộ tích lũy 32 bit. Các trọng số, bias, hệ số dịch và chế độ kích hoạt được cấp qua cổng cấu hình; trong bản PL-only, các giá trị này được gán cứng trong thiết kế, không có thanh ghi AXI-Lite cho phần mềm.
+
+Với ảnh 320$\times$240, khối tích chập tạo 318$\times$238 điểm ảnh cho mỗi kênh. Bốn kênh được đóng gói thành 32 bit và đưa thẳng sang khối gộp cực đại. Tốc độ xử lý danh nghĩa là một điểm ảnh mỗi chu kỳ ở 50 MHz; trên thực tế, quá trình bàn giao theo khung và hiển thị có thể tạo các khoảng dừng giữa các khung, nhưng không ảnh hưởng đến tính đúng đắn của đường dữ liệu.
+
+\section{Gộp cực đại \texorpdfstring{$2\times2$}{2x2}}
+
+Khối gộp cực đại nhận luồng 32 bit đóng gói bốn kênh 8 bit, lưu một dòng trước trong bộ đệm dòng, và tính giá trị lớn nhất trong bốn điểm ảnh của mỗi ô $2\times2$ cho từng kênh. Đầu ra là 159$\times$119 từ 32 bit, với dấu hiệu cuối dòng. Bộ đệm dòng của khối gộp cực đại có kích thước 318$\times$32 bit; khối chỉ cần một dòng trước vì cửa sổ $2\times2$ chỉ trải qua hai dòng.
+
+Khối dùng cơ chế sẵn sàng đơn giản: khi đầu ra chưa được nhận, khối không nhận thêm dữ liệu. Cách này làm giảm thông lượng tức thời nhưng đủ cho tốc độ 50 MHz so với lưu lượng camera, và giữ cho logic điều khiển nhỏ. Đầu ra gộp được ghi vào bộ đệm đặc trưng 160$\times$120; cột 159 và hàng 119 không dùng đến, nhưng giữ kích thước 160$\times$120 giúp địa chỉ hóa đơn giản và phù hợp với bộ đệm hiển thị.
+
+\section{Bộ đệm bản đồ đặc trưng và xuất HDMI}
+
+Bốn bản đồ đặc trưng được lưu trong hai bank bộ đệm, mỗi bank 160$\times$120 từ 32 bit. Khối xử lý ghi vào một bank trong khi khối hiển thị đọc bank còn lại. Việc chuyển bank hiển thị được thực hiện ở ranh giới khung (khi bộ đếm quét ngang bằng 0 và bộ đếm dọc bằng 480) và bị chặn khi FREEZE đang bật, nhờ đó tránh xé hình.
+
+Đầu ra HDMI dùng lõi chuyển đổi DVI của Digilent \cite{digilent_rgb2dvi} và một MMCM nội bộ. MMCM nhận clock 50 MHz và tạo clock pixel 25 MHz cùng clock serial 125 MHz (5 lần clock pixel). Chế độ video là 640$\times$480 với tổng 800$\times$525 mẫu; tần số khung thực tế là
+\begin{equation}
+f_{\text{frame}} = \frac{25\,\text{MHz}}{800\times525} \approx 59{,}5\,\text{Hz}.
+\label{eq:frame-rate}
+\end{equation}
+Trong báo cáo, chế độ này được gọi là 480p60 theo cách gọi thông dụng, nhưng con số tính toán là 59,5 Hz.
+
+\section{Các chế độ xem M0--M3 và điều khiển}
+
+Thiết kế cung cấp bốn chế độ xem, tóm tắt ở Bảng~\ref{tab:modes}. M0 hiển thị ảnh xám trước tích chập; M1 chia đôi màn hình, bên trái là ảnh vào và bên phải là bản đồ đặc trưng đang chọn; M2 phóng to bản đồ đặc trưng đang chọn; M3 là mosaic $2\times2$ của bốn bộ lọc. Cách sắp xếp này cho phép so sánh trực tiếp giữa ảnh gốc và đặc trưng, đồng thời chứng minh bốn kênh của cùng một lớp tích chập phản hồi các kiểu cạnh khác nhau.
+
+\begin{table}[H]
+\centering
+\caption{Bốn chế độ hiển thị}
+\label{tab:modes}
+\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{1.4cm}|M{6.2cm}|C|}
+\hline
+\textbf{Chế độ} & \textbf{Nội dung hiển thị} & \textbf{Mục đích} \\ \hline
+M0 & Ảnh xám 320$\times$240 phóng $2\times$ toàn khung & Kiểm tra camera và đường thu nhận \\ \hline
+M1 & Trái: ảnh vào 320$\times$240; phải: bản đồ đặc trưng đang chọn 160$\times$120 phóng $2\times$ & So sánh trước/sau tích chập \\ \hline
+M2 & Bản đồ đặc trưng đang chọn 160$\times$120 phóng $4\times$ & Xem chi tiết một bộ lọc \\ \hline
+M3 & Mosaic $2\times2$: mỗi góc 320$\times$240 hiển thị một kênh 160$\times$120 phóng $2\times$ & So sánh bốn bộ lọc trên cùng một cảnh \\ \hline
+\end{tabularx}
+\end{table}
+
+Các nút trên board được nối trực tiếp vào PL và được debounce trong RTL. Bảng~\ref{tab:nut-led} liệt kê chức năng. Nút nhấn là active-low; bộ debounce yêu cầu tín hiệu ổn định khoảng 21 ms ở 50 MHz trước khi phát một xung đơn. PL\_KEY1 là reset; PL\_KEY2 chuyển chế độ xem; PL\_KEY3 chuyển bộ lọc; PL\_KEY4 bật/tắt FREEZE.
+
+\begin{table}[H]
+\centering
+\caption{Nút điều khiển và LED trạng thái}
+\label{tab:nut-led}
+\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{1.9cm}|M{1.5cm}|M{5.3cm}|C|}
+\hline
+\textbf{Nút} & \textbf{Chân} & \textbf{Chức năng} & \textbf{Ghi chú} \\ \hline
+PL\_KEY1 & G19 & Reset hệ thống & Active-low; khởi tạo lại các bộ đếm và chế độ \\ \hline
+PL\_KEY2 & G20 & VIEW: chuyển M0 $\rightarrow$ M1 $\rightarrow$ M2 $\rightarrow$ M3 & Sau reset, chế độ mặc định là M1 \\ \hline
+PL\_KEY3 & H15 & FILTER: Sobel X $\rightarrow$ Sobel Y $\rightarrow$ Laplacian $\rightarrow$ Gaussian & Mặc định Sobel X \\ \hline
+PL\_KEY4 & G15 & FREEZE: đóng băng khung hiển thị & Không dừng cảm biến \\ \hline
+\end{tabularx}
+\end{table}
+
+Bốn LED phản ánh trạng thái: LED0 là heartbeat (nhấp nháy theo bộ đếm), LED1 báo cấu hình trọng số hoàn tất, LED2 báo đã có bản đồ đặc trưng hợp lệ, LED3 báo đang đóng băng. Trong bản checksum, ý nghĩa LED được đổi thành done/conv pass/pool pass và được mô tả ở Chương~\ref{ch:kiem-chung}. Hình~\ref{fig:dieu-khien} mô tả luồng nút và trạng thái.
+
+\begin{figure}[H]
+\centering
+\resizebox{.98\linewidth}{!}{\input{figures/fig_dieu_khien}}
+\caption{Luồng điều khiển VIEW/FILTER/FREEZE}
+\label{fig:dieu-khien}
+\end{figure}
+
+Một chi tiết cần ghi chú: thiết kế khởi tạo chế độ xem mặc định là M1, nên chuỗi nhấn VIEW thực tế là M1 $\rightarrow$ M2 $\rightarrow$ M3 $\rightarrow$ M0 $\rightarrow$ M1. Nếu muốn bắt đầu ở M0, chỉ cần đổi giá trị khởi tạo trong thiết kế. Báo cáo mô tả đúng hành vi hiện tại.

@@ -1,0 +1,163 @@
+% =====================================================================
+% BÁO CÁO THỰC TẬP CƠ SỞ 2
+% Đề tài: Thiết kế CNN 1 lớp tích chập phát hiện đặc trưng ảnh
+%         camera trên Zynq-7020
+%
+% Mẫu trình bày: báo cáo Bài thực hành 3 trước đó (report class,
+% XeLaTeX, Times New Roman, bìa Học viện Kỹ thuật Mật mã).
+%
+% Build:
+%   tectonic -X compile main.tex
+% hoặc:
+%   latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
+% =====================================================================
+
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}
+  {\setmainfont{Times New Roman}}
+  {\IfFontExistsTF{TeX Gyre Termes}
+    {\setmainfont{TeX Gyre Termes}}
+    {\setmainfont{Liberation Serif}}}
+\setmonofont{DejaVu Sans Mono}[Scale=0.81]
+\setlength{\emergencystretch}{1.5em}
+
+\usepackage[vietnamese]{babel}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=2.5cm,headheight=17pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.22}
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\usepackage{microtype}
+
+\usepackage{graphicx,float,caption}
+\usepackage{xurl}
+\usepackage{tabularx,array,longtable}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{M}[1]{>{\centering\arraybackslash}m{#1}}
+
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{listings,xcolor}
+\usepackage{fancyhdr,titlesec}
+\usepackage{titletoc}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\hypersetup{
+  pdftitle={Thiết kế CNN 1 lớp tích chập phát hiện đặc trưng ảnh camera trên Zynq-7020},
+  pdfauthor={Đồng Trường Long},
+  pdfsubject={Báo cáo Thực tập cơ sở 2 -- FPGA Zynq-7020}
+}
+
+\captionsetup{font=small,labelfont=bf,justification=centering}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}
+\renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}
+\titleformat{\chapter}[hang]{\bfseries\fontsize{16}{19}\selectfont}{\chaptername\ \thechapter.}{0.75em}{}
+\titleformat{name=\chapter,numberless}[block]{\bfseries\fontsize{16}{19}\selectfont}{}{0pt}{\filcenter}
+\titlespacing*{\chapter}{0pt}{2pt}{15pt}
+\titleformat{\section}{\bfseries\fontsize{14}{17}\selectfont}{\thesection.}{0.75em}{}
+\titleformat{\subsection}{\bfseries\fontsize{13}{16}\selectfont}{\thesubsection.}{0.75em}{}
+\titlecontents{chapter}[0pt]
+  {\addvspace{0.6em}\bfseries}
+  {\chaptername\ \thecontentslabel.\quad}
+  {}
+  {\titlerule*[0.5pc]{.}\contentspage}
+
+\lstdefinestyle{rtlstyle}{
+  language=Verilog,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries,
+  commentstyle=\color{black!60},
+  numbers=left,
+  numberstyle=\tiny\color{black!65},
+  numbersep=7pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  keepspaces=true,
+  frame=single,
+  framerule=.35pt,
+  rulecolor=\color{black},
+  tabsize=4,
+  columns=fullflexible,
+  showstringspaces=false,
+  xleftmargin=1.25em,
+  framexleftmargin=1.25em,
+  aboveskip=.7em,
+  belowskip=.7em
+}
+\lstdefinestyle{tclstyle}{
+  basicstyle=\ttfamily\footnotesize,
+  numbers=left,
+  numberstyle=\tiny,
+  numbersep=7pt,
+  breaklines=true,
+  frame=single,
+  framerule=.35pt,
+  columns=fullflexible,
+  showstringspaces=false,
+  xleftmargin=1.25em,
+  framexleftmargin=1.25em
+}
+
+\newcommand{\sig}[1]{\texttt{#1}}
+\newcommand{\centertable}[3]{%
+  \begin{table}[H]\centering\caption{#1}%
+  \renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}#2\label{#3}%
+  \end{table}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize Báo cáo Thực tập cơ sở 2}
+\fancyhead[R]{\footnotesize Học viện Kỹ thuật Mật mã}
+\fancyfoot[L]{\footnotesize Đề tài: CNN 1 lớp tích chập -- Zynq-7020}
+\fancyfoot[R]{\footnotesize Trang \thepage}
+\renewcommand{\headrulewidth}{.4pt}
+\renewcommand{\footrulewidth}{.3pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyhead[L]{\footnotesize Báo cáo Thực tập cơ sở 2}%
+  \fancyhead[R]{\footnotesize Học viện Kỹ thuật Mật mã}%
+  \fancyfoot[R]{\footnotesize Trang \thepage}%
+  \renewcommand{\headrulewidth}{.4pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+
+\begin{document}
+
+\renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}
+\renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}
+
+\input{sections/00_trang_bia}
+
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\tableofcontents
+\clearpage
+\listoffigures
+\addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+\listoftables
+\addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+\clearpage
+
+\input{sections/00_danh_muc_tu_viet_tat}
+\input{sections/00_loi_noi_dau}
+\clearpage
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{sections/01_gioi_thieu}
+\input{sections/02_co_so_ly_thuyet}
+\input{sections/03_thiet_ke_he_thong}
+\input{sections/04_kiem_chung}
+\input{sections/05_ket_qua_thao_luan}
+
+\input{sections/tai_lieu_tham_khao}
+
+\end{document}

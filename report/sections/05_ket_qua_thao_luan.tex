@@ -1,0 +1,85 @@
+\chapter{KẾT QUẢ VÀ KẾT LUẬN}
+\label{ch:ket-qua}
+
+\section{Tài nguyên và timing}
+\label{sec:resources}
+
+Bảng~\ref{tab:resources} phân rã tài nguyên của bản chính theo từng khối, lấy từ báo cáo hierarchical trên thiết kế đã đặt vị trí và định tuyến. Cách đọc báo cáo tài nguyên và timing của Vivado được trình bày trong tài liệu hướng dẫn \cite{xilinx_ug906}. Cột LUT là tổng LUT logic và LUTRAM; BRAM tính theo khối BRAM36.
+
+\begin{table}[H]
+\centering
+\caption{Tài nguyên phân rã theo khối của bản chính}
+\label{tab:resources}
+\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\textwidth}{|C|M{1.3cm}|M{1.1cm}|M{1.3cm}|M{1.2cm}|}
+\hline
+\textbf{Khối} & \textbf{LUT} & \textbf{FF} & \textbf{BRAM} & \textbf{DSP} \\ \hline
+Khởi tạo SCCB và cấu hình camera & 93 & 64 & 0 & 0 \\ \hline
+Thu nhận camera, bộ đệm khung, chọn chế độ và logic chung & 447 & 404 & 136 & 2 \\ \hline
+Tích chập $3\times3$, $K=4$ & 1.254 & 242 & 0 & 36 \\ \hline
+Gộp cực đại $2\times2$ & 721 & 97 & 0 & 0 \\ \hline
+Chống dội nút (3 bộ) & 84 & 75 & 0 & 0 \\ \hline
+Xuất HDMI/DVI & 153 & 77 & 0 & 0 \\ \hline
+Tổng theo khối & 2.752 & 959 & 136 & 38 \\ \hline
+Tổng thiết kế sau định tuyến & 2.748 & 959 & 136 & 38 \\ \hline
+\end{tabularx}
+\end{table}
+
+Tổng theo khối lớn hơn tổng thiết kế 4 LUT do Vivado gộp một số LUT liên tầng (cross-hierarchy LUT combining); dòng tổng thiết kế là số liệu gốc của báo cáo sau định tuyến. Thiết kế đạt timing ở tần số 50 MHz với WNS 5,613 ns, TNS bằng 0 và không có endpoint vi phạm.
+
+Trên chip XC7Z020-2CLG400I, bản chính dùng 5,17\% LUT, 0,90\% flip-flop, 97,1\% BRAM và 17,3\% DSP. Khối tích chập chiếm phần lớn logic tính toán với 1.254 LUT và 36 trong tổng số 38 DSP; khối gộp cực đại dùng 721 LUT, chủ yếu là LUTRAM cho bộ đệm dòng. Phần thu nhận camera, bộ đệm khung, chọn chế độ và logic chung chiếm 447 LUT, 404 flip-flop, toàn bộ 136 BRAM và 2 DSP dùng cho tính địa chỉ. Các khối còn lại gồm khởi tạo SCCB 93 LUT, chống dội nút 84 LUT và xuất HDMI/DVI 153 LUT.
+
+BRAM là nút thắt tài nguyên chính: 136/140 khối BRAM36 đã dùng, chỉ còn 4 khối tương đương khoảng 18 KB, không đủ cho một khung 640$\times$480 grayscale (307 KB) hay bốn bản đồ 640$\times$480. Vì vậy thiết kế giữ ảnh vào 320$\times$240 và bản đồ đặc trưng 160$\times$120, đồng thời dùng hai bank đệm để bàn giao khung.
+
+\section{Thông lượng và độ trễ}
+
+Ở clock 50 MHz và một điểm ảnh mỗi chu kỳ, thông lượng danh nghĩa của khối tích chập là 50 triệu điểm ảnh/giây. Một khung 320$\times$240 có 76.800 điểm ảnh, tương ứng thời gian tính toán lý thuyết tối thiểu
+\begin{equation}
+t_{\text{conv}} = \frac{76.800}{50\times10^{6}} \approx 1{,}536\,\text{ms}.
+\label{eq:conv-time}
+\end{equation}
+Con số này là thời gian quét một lượt dữ liệu qua đường dữ liệu tích chập. Kiến trúc hiện tại xử lý theo \emph{khung} qua bộ đệm khung, không phải đường ống một dòng liên tục; vì vậy độ trễ đầu-cuối được ước lượng 1--2 khung, không phải 1,536 ms. Bảng~\ref{tab:throughput} tổng hợp các giá trị này.
+
+\begin{table}[H]
+\centering
+\caption{Thông lượng và độ trễ của thiết kế}
+\label{tab:throughput}
+\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{4.8cm}|M{4.2cm}|C|}
+\hline
+\textbf{Đại lượng} & \textbf{Giá trị} & \textbf{Cơ sở} \\ \hline
+Thông lượng đường dữ liệu & 50 triệu điểm ảnh/giây & 1 pixel/chu kỳ ở 50 MHz \\ \hline
+Thời gian quét một khung 320$\times$240 & xấp xỉ 1,536 ms & Lý thuyết, chỉ tính đường dữ liệu tích chập \\ \hline
+Độ trễ đầu-cuối & 1--2 khung & Ước lượng từ kiến trúc bộ đệm khung \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Giới hạn của thiết kế}
+
+Các giới hạn dưới đây là đặc điểm của phạm vi thiết kế hiện tại:
+
+\begin{enumerate}
+\item BRAM gần cạn. Bản chính dùng 136/140 khối BRAM36 (97,1\%). Chỉ còn 4 khối, không đủ để tăng độ phân giải bộ đệm khung hoặc thêm nhiều kênh. Việc mở rộng lên 640$\times$480 hay nhiều bản đồ hơn cần thay đổi kiến trúc bộ nhớ hoặc giảm độ phân giải.
+\item Độ phân giải và số kênh. Ảnh vào tích chập là 320$\times$240; bản đồ đặc trưng lưu ở 160$\times$120 (vùng hợp lệ 159$\times$119). Thiết kế dùng bốn kênh tương ứng bốn bộ lọc.
+\item Bộ lọc cố định. Sobel, Laplacian và Gaussian là các nhân thị giác máy tính cổ điển, không phải trọng số học được. Đầu ra là bản đồ đặc trưng; thiết kế dừng ở mức bộ trích xuất đặc trưng.
+\item Gaussian có độ lợi 2. Bản chính dùng chung hệ số dịch 3 cho bốn bộ lọc. Gaussian có tổng hệ số 16 nên đầu ra xấp xỉ 2 lần so với chuẩn hóa; vùng sáng dễ bão hòa. Đây là lựa chọn hiển thị, không phải mô hình đã chuẩn hóa.
+\item Chỉ dùng kênh Y. Ảnh màu bị bỏ; các đặc trưng màu không được khai thác. Hướng ảnh (MVFP), AEC/AGC và độ sáng có thể được điều chỉnh qua thanh ghi camera khi cần.
+\item Phạm vi kiểm chứng. Checksum được tính với một ảnh tĩnh cố định; camera và các chế độ M0--M3 được xác nhận trực quan trên màn hình HDMI.
+\end{enumerate}
+
+\section{Kết luận}
+\label{sec:ket-luan}
+
+Đồ án đã xây dựng được một bộ trích xuất đặc trưng CNN tối giản chạy hoàn toàn trong PL của FPGA Zynq-7020. Đường ảnh đi từ OV7670 DVP qua J24, được thu nhận theo PCLK, tách kênh Y, giảm mẫu $2\times2$ về 320$\times$240, qua một lớp tích chập $3\times3$ với bốn bộ lọc Sobel X, Sobel Y, Laplacian, Gaussian, hậu xử lý bias/trị tuyệt đối/bão hòa, gộp cực đại $2\times2$ và xuất ra HDMI 640$\times$480. Thiết kế không dùng DDR và không dùng phần mềm xử lý ảnh trên PS.
+
+Các kết quả đã xác nhận gồm:
+
+\begin{itemize}
+\item Camera preview OV7670 $\rightarrow$ HDMI hoạt động, ảnh xám lên màn hình; chuỗi SCCB, DVP, bộ đệm khung và HDMI đã được kiểm tra.
+\item Bản chính 4 kênh + Max-pool + M0--M3 đã build, nạp và hoạt động; các nút VIEW, FILTER, FREEZE và bốn chế độ xem đã được xác nhận trực quan.
+\item Mô phỏng Verilator cho 0 sai lệch so với mô hình tham chiếu trên ba cấu hình: bốn bộ lọc cạnh $K=4$ 32$\times$32, Gaussian dùng ReLU $K=1$ 32$\times$32 và bốn bộ lọc cạnh $K=4$ 7$\times$5.
+\item Kiểm thử checksum trên board đã PASS cả hai giá trị: Conv 0xDFC43CE5 và Pool 0x748EAB5F. Đây là bằng chứng bit-exact cho khối Conv + Max-pool với ảnh test cố định.
+\item Bản chính đạt timing ở 50 MHz với 2.748 LUT, 959 FF, 136 BRAM (97,1\%) và 38 DSP.
+\end{itemize}
+
+Thiết kế là một \emph{feature extractor} đã được kiểm chứng ở mức đường dữ liệu và hiển thị. Các bản đồ đặc trưng 159$\times$119 của bốn bộ lọc được quan sát trực tiếp trên HDMI, cho thấy khả năng song song hóa một lớp tích chập trên FPGA và tính đúng đắn của đường dữ liệu thông qua checksum. Kết quả này cho thấy một hướng hiện thực hiệu quả cho bài toán phát hiện đặc trưng ảnh camera trên FPGA.

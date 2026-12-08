@@ -1,0 +1,123 @@
+\chapter{CƠ SỞ LÝ THUYẾT}
+\label{ch:ly-thuyet}
+
+\section{Tích chập hai chiều và phép tích chập hợp lệ}
+
+Với một ảnh xám $I$ kích thước $H\times W$ và một nhân (kernel) $3\times3$ có trọng số $w$, đầu ra của một bộ lọc tại vị trí $(x,y)$ được tính bằng
+\begin{equation}
+y(x,y) = b + \sum_{i=0}^{2}\sum_{j=0}^{2} w(i,j)\,I(x+i,y+j),
+\label{eq:conv}
+\end{equation}
+trong đó $b$ là bias. Công thức~\eqref{eq:conv} là phép tích chập rời rạc với quy ước \emph{không lật nhân}, tức tương quan chéo (cross-correlation). Trong CNN, phép toán này thường được gọi là tích chập và được dùng thống nhất trong mô hình tham chiếu lẫn RTL của đồ án.
+
+Với chế độ \emph{valid} (không padding), chỉ các cửa sổ $3\times3$ nằm hoàn toàn trong ảnh mới được tính. Kích thước đầu ra là
+\begin{equation}
+W_{\text{out}} = W - 2, \qquad H_{\text{out}} = H - 2.
+\label{eq:conv-size}
+\end{equation}
+Với ảnh vào 320$\times$240, đầu ra tích chập là 318$\times$238. Mỗi điểm ảnh đầu ra cần 9 phép nhân--cộng cho một bộ lọc; với $K=4$ bộ lọc song song, mỗi điểm ảnh cần 36 phép nhân--cộng. Cách chọn valid giúp tránh phải sinh thêm biên giả và giữ cho việc đối chiếu với mô hình tham chiếu được đơn giản.
+
+\section{CNN tối giản: tích chập, kích hoạt và gộp cực đại}
+
+Một tầng tích chập trong CNN thường gồm ba bước: tích chập tuyến tính, cộng bias và áp dụng hàm kích hoạt phi tuyến \cite{goodfellow2016}. Trong đồ án, hàm kích hoạt có thể là ReLU hoặc trị tuyệt đối:
+\begin{equation}
+\operatorname{ReLU}(s) = \max(s,0), \qquad \operatorname{abs}(s) = |s|.
+\label{eq:activation}
+\end{equation}
+Bản chính trên board dùng chế độ trị tuyệt đối cho cả bốn bộ lọc. Chế độ ReLU được hỗ trợ trong thiết kế và đã được kiểm chứng ở cấu hình kiểm thử Gaussian dùng ReLU của B2. Với các bộ lọc đạo hàm (Sobel, Laplacian), trị tuyệt đối cho phép giữ lại cả cạnh sáng--tối và tối--sáng, trong khi ReLU chỉ giữ một phía của gradient.
+
+Sau kích hoạt, gộp cực đại $2\times2$ với bước nhảy 2 được định nghĩa là
+\begin{equation}
+p(u,v) = \max_{i,j\in\{0,1\}} f(2u+i,\,2v+j),
+\label{eq:maxpool}
+\end{equation}
+trong đó $f$ là đầu ra sau kích hoạt. Phép gộp này giảm kích thước không gian và giữ lại đáp ứng mạnh nhất trong mỗi ô $2\times2$. Với đầu ra tích chập 318$\times$238, gộp cực đại cho 159$\times$119.
+
+Cần phân biệt rõ hai cách gọi. Thiết kế trong báo cáo là một \emph{mạng CNN tối giản} theo nghĩa có tích chập, kích hoạt và gộp, nhưng chỉ có một lớp tích chập. Cách gọi ``một lớp'' ở đây chỉ số lớp có trọng số học được, không có nghĩa toàn bộ mạng chỉ có một phép toán. Đầu ra là bốn bản đồ đặc trưng, không phải xác suất lớp; do đó thiết kế là một \emph{bộ trích xuất đặc trưng} (feature extractor), không phải bộ phân loại.
+
+\begin{figure}[H]
+\centering
+\input{figures/fig_cnn}
+\caption{CNN tối giản: tích chập $3\times3$, $K=4$ $\rightarrow$ ReLU/abs $\rightarrow$ gộp cực đại $2\times2$}
+\label{fig:cnn}
+\end{figure}
+
+\section{Lượng tử hóa fixed-point}
+
+Để ánh xạ phép tích chập lên FPGA một cách tiết kiệm, đồ án dùng số nguyên có dấu với độ rộng xác định. Ảnh vào là số nguyên không dấu 8 bit (0--255); trọng số là số nguyên có dấu 8 bit ($-128$ đến 127); bias là số nguyên có dấu 32 bit. Tích của một trọng số 8 bit có dấu và một điểm ảnh 8 bit không dấu nằm trong khoảng $-32.385$ đến $32.385$, vừa 17 bit có dấu. Tổng của 9 tích và bias được giữ trong bộ tích lũy có dấu; thiết kế đặt giới hạn 32 bit cho bộ tích lũy và dùng thêm 8 bit mở rộng để phát hiện tràn.
+
+Sau tích lũy, kết quả được làm tròn và dịch phải số học $q$ bit:
+\begin{equation}
+s = \left\lfloor \frac{a + 2^{q-1}}{2^{q}} \right\rfloor,
+\label{eq:round-shift}
+\end{equation}
+với $a$ là bộ tích lũy và $q$ là số bit dịch. Công thức~\eqref{eq:round-shift} tương ứng với làm tròn nửa lên (round-half-up) cho số dương và dịch số học cho số âm trong biểu diễn bù hai. Tiếp theo, áp dụng ReLU hoặc trị tuyệt đối và bão hòa về khoảng 0--255:
+\begin{equation}
+f = \min\!\big(\max(\operatorname{act}(s),0),255\big).
+\label{eq:saturate}
+\end{equation}
+Bảng~\ref{tab:quant} tóm tắt các tham số lượng tử của bản chính.
+
+\begin{table}[H]
+\centering
+\caption{Tham số số học fixed-point của bản chính}
+\label{tab:quant}
+\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|M{3.7cm}|M{4.2cm}|C|}
+\hline
+\textbf{Đại lượng} & \textbf{Kiểu / khoảng giá trị} & \textbf{Ghi chú} \\ \hline
+Điểm ảnh vào & Số nguyên không dấu 8 bit, 0--255 & Ảnh xám sau khi lấy kênh Y và giảm mẫu \\ \hline
+Trọng số & Số nguyên có dấu 8 bit, $-128$ đến 127 & Bốn nhân $3\times3$, tổng cộng 36 hệ số \\ \hline
+Bias & Số nguyên có dấu 32 bit & Bản chính đặt bằng 0 cho cả bốn bộ lọc \\ \hline
+Bộ tích lũy & Giới hạn 32 bit; thiết kế giữ 40 bit & Phát cờ tràn nếu vượt miền 32 bit \\ \hline
+Dịch và làm tròn & $q=3$ & Dùng chung cho bốn bộ lọc trong bản chính \\ \hline
+Kích hoạt & Trị tuyệt đối & ReLU được hỗ trợ và kiểm chứng ở cấu hình khác \\ \hline
+Đầu ra & Số nguyên không dấu 8 bit, 0--255 & Bão hòa sau kích hoạt \\ \hline
+\end{tabularx}
+\end{table}
+
+Việc dùng chung một hệ số dịch $q=3$ cho cả bốn bộ lọc là một lựa chọn đơn giản hóa phần cứng. Với Sobel và Laplacian, tổng trị tuyệt đối của các hệ số bằng 8 nên $q=3$ cho độ lợi xấp xỉ 1. Với Gaussian, tổng hệ số bằng 16 nên $q=3$ cho độ lợi xấp xỉ 2; hệ quả này được thảo luận ở Chương~\ref{ch:ket-qua}. Mô hình tham chiếu kiểm thử Gaussian dùng $q=4$ để chuẩn hóa Gaussian, còn bản board dùng $q=3$; kiểm thử checksum trên board được thiết kế để xác nhận đúng cấu hình của bản board, không dựa vào giả định rằng mọi cấu hình đều có cùng hệ số dịch.
+
+\section{Bốn bộ lọc \texorpdfstring{$3\times3$}{3x3}}
+
+Bốn bộ lọc cố định được dùng trong bản chính có hệ số như sau:
+\begin{equation}
+W_{\text{Sobel X}} =
+\begin{bmatrix}
+-1 & 0 & 1\\
+-2 & 0 & 2\\
+-1 & 0 & 1
+\end{bmatrix},
+\qquad
+W_{\text{Sobel Y}} =
+\begin{bmatrix}
+-1 & -2 & -1\\
+0 & 0 & 0\\
+1 & 2 & 1
+\end{bmatrix},
+\label{eq:sobel}
+\end{equation}
+\begin{equation}
+W_{\text{Laplacian}} =
+\begin{bmatrix}
+0 & -1 & 0\\
+-1 & 4 & -1\\
+0 & -1 & 0
+\end{bmatrix},
+\qquad
+W_{\text{Gaussian}} =
+\begin{bmatrix}
+1 & 2 & 1\\
+2 & 4 & 2\\
+1 & 2 & 1
+\end{bmatrix}.
+\label{eq:laplace-gauss}
+\end{equation}
+
+Sobel X và Sobel Y phản hồi mạnh với gradient theo phương ngang và phương dọc; Laplacian là đạo hàm bậc hai, nhạy với cạnh theo mọi hướng nhưng cũng nhạy với nhiễu; Gaussian làm trơn ảnh và có thể dùng như một kênh đặc trưng mức sáng/kết cấu. Bốn bộ lọc này không được huấn luyện; chúng là các nhân thị giác máy tính cổ điển, được chọn để minh họa khả năng song song hóa của một lớp tích chập. Mô hình tham chiếu B1 dùng một bộ kiểm thử cạnh gồm Sobel X, Sobel Y, Laplacian và Prewitt X, cùng một bộ kiểm thử Gaussian dùng ReLU; bản board thay Prewitt X bằng Gaussian để có bốn đặc trưng bổ sung nhau. Sự khác nhau này được ghi rõ trong phần kiểm chứng.
+
+\section{Ánh xạ lên FPGA}
+
+Mỗi phép nhân 8 bit $\times$ 8 bit có thể được ánh xạ vào một DSP48E1, và 36 phép nhân song song của bốn bộ lọc được ánh xạ thành 36 DSP \cite{xilinx_ug901}. Hai DSP còn lại trong báo cáo tài nguyên được dùng cho tính toán địa chỉ. Hai bộ đệm dòng của khối tích chập được đọc bất đồng bộ để tạo cửa sổ $3\times3$ trong cùng chu kỳ, nên Vivado ánh xạ chúng vào RAM phân tán (distributed RAM/LUTRAM) thay vì BRAM. Các bộ đệm khung và bộ đệm bản đồ đặc trưng có truy cập đồng bộ, dung lượng lớn, được ánh xạ vào BRAM.
+
+Thiết kế xử lý một điểm ảnh mỗi chu kỳ ở 50 MHz, với giao diện AXI-Stream và tín hiệu đánh dấu cuối dòng. Cách tổ chức này cho phép tái sử dụng khối tích chập cho nhiều kích thước ảnh, miễn là kích thước ảnh và số bộ lọc được đặt lại khi tổng hợp. Chi tiết đường dữ liệu được trình bày ở Chương~\ref{ch:thiet-ke}.

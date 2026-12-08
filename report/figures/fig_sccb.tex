@@ -1,0 +1,29 @@
+\begin{tikzpicture}[>=Latex,thick,font=\sffamily\footnotesize,
+  box/.style={draw,minimum width=3.2cm,minimum height=1.0cm,align=center}]
+% Hàng 1: START -> địa chỉ -> ACK -> thanh ghi
+\node[box] (start) at (0,0) {START};
+\node[box] (addr) at (3.8,0) {0x42 + W};
+\node[box] (ack1) at (7.6,0) {ACK};
+\node[box] (reg) at (11.4,0) {Thanh ghi};
+
+\draw[->] (start.east) -- (addr.west);
+\draw[->] (addr.east) -- (ack1.west);
+\draw[->] (ack1.east) -- (reg.west);
+
+% Hàng 2: thanh ghi -> dữ liệu -> ACK -> STOP
+\node[box] (data) at (11.4,-2.2) {Dữ liệu};
+\node[box] (ack2) at (7.6,-2.2) {ACK};
+\node[box] (stop) at (3.8,-2.2) {STOP};
+
+\draw[->] (reg.south) -- (data.north);
+\draw[->] (data.west) -- (ack2.east);
+\draw[->] (ack2.west) -- (stop.east);
+
+\node[font=\sffamily\scriptsize,above=1mm of addr] {địa chỉ thiết bị};
+\node[font=\sffamily\scriptsize,above=1mm of reg] {địa chỉ thanh ghi};
+\node[font=\sffamily\scriptsize,below=1mm of data] {dữ liệu 8 bit};
+
+\node[font=\sffamily\scriptsize,align=center] at (5.7,-3.4)
+  {Mỗi byte 8 bit, bit có trọng số cao nhất được gửi trước;\\
+   ACK/NAK sau mỗi byte; STOP kết thúc giao dịch.};
+\end{tikzpicture}
