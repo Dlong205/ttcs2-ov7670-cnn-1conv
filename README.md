@@ -1,5 +1,8 @@
 # MAIN BRANCH — TTCS2 OV7670 PL-only
 
+**GitHub:** `git@github.com:Dlong205/ttcs2-ov7670-cnn-1conv.git`  
+**Branch chính:** `main`
+
 Thư mục này là **nhánh chính hiện tại** của đề tài:
 
 **Thiết kế CNN tối giản 1 lớp tích chập phát hiện đặc trưng ảnh camera trên Zynq-7020**
