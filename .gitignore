@@ -1,0 +1,33 @@
+# Vivado / Vitis generated projects and caches
+hw/vivado/project/
+hw/vivado/project_*/
+hw/vivado/package_project*/
+hw/vivado/out_*/
+hw/vitis/workspace/
+hw/vitis/.Xil/
+.Xil/
+.hbs/
+*.jou
+*.log
+*.dcp
+*.str
+*.wdb
+*.wcfg
+*.pb
+*.rpx
+
+# Simulator and Python caches
+sim/obj_dir*/
+__pycache__/
+*.pyc
+
+# Local hardware dumps / large backups
+hardware_backups/
+
+# Unrelated local project in the workspace
+verilog-academy/
+
+# Temporary files
+tmp/
+*.swp
+.DS_Store

@@ -1,0 +1,29 @@
+{
+  "bank": "edge_abs",
+  "input_width": 7,
+  "input_height": 5,
+  "filters": [
+    "sobel_x",
+    "sobel_y",
+    "laplacian",
+    "prewitt_x"
+  ],
+  "input_dtype": "uint8 grayscale",
+  "input_layout": "one pixel per line, row-major",
+  "weight_dtype": "signed int8 two's-complement",
+  "weight_layout": "filter-major, then 3x3 row-major; one byte per line",
+  "bias_dtype": "signed int32 two's-complement",
+  "bias_layout": "one 8-digit word per line",
+  "mode": "abs",
+  "shift": 3,
+  "rounding": "(acc + (1 << (shift-1))) arithmetic-right-shifted by shift",
+  "output_dtype": "uint8",
+  "output_shape": "(K, height-2, width-2)",
+  "output_layout": "row-major valid pixels; one line per pixel; channel 0 first, K bytes packed",
+  "bias": [
+    0,
+    0,
+    0,
+    0
+  ]
+}
